@@ -23,7 +23,61 @@
     /* Print Media Rules - Clean PDF Export */
     @media print {
       @page {
-        margin: 10mm 12mm;
+        margin: 0 !important;
+      }
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        overflow: visible !important;
+      }
+      #app, #app > div, #app main {
+        display: block !important;
+        height: auto !important;
+        min-height: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      #print-area {
+        display: block !important;
+        width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      .rapor-sheet {
+        background: #ffffff !important;
+        background-color: #ffffff !important;
+        box-shadow: none !important;
+        margin: 0 auto !important;
+        padding: 12mm 15mm !important;
+        width: 100% !important;
+        max-width: 100% !important;
+        min-height: auto !important;
+        page-break-after: always;
+        break-after: page;
+        border: none !important;
+        box-sizing: border-box !important;
+      }
+      .rapor-sheet:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+      .rapor-cover-sheet {
+        background: transparent !important;
+        background-color: transparent !important;
+        min-height: 295mm !important;
+        height: 295mm !important;
+        padding: 15mm 16mm !important;
       }
       body {
         background: #ffffff !important;
@@ -4288,7 +4342,7 @@
             <div class="flex items-center gap-2">
               <button onclick="openAddSubjectModal()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5">
                 ${ICONS.plus}
-                <span>Tambah Mapel Muatan Lokal</span>
+                <span>Tambah Mata Pelajaran (Wajib / Mulok)</span>
               </button>
             </div>
           </div>
@@ -4303,11 +4357,13 @@
                   <th class="p-3">Pengampu & Nama Guru Mapel</th>
                   <th class="p-3">Skema Perhitungan Nilai Rapor</th>
                   <th class="p-3 text-center">Bobot TP</th>
+                  <th class="p-3 text-center w-14">Aksi</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
                 ${ws.subjects.map(sub => {
                   const sk = sub.skema || { sumber: 'SLM_SAS', bobotTpMode: 'SAMA', bobotSlm: 75, bobotSas: 25 };
+                  const isCustomSub = sub.id.startsWith('CUSTOM-') || sub.id.startsWith('MULOK-');
                   return `
                     <tr class="hover:bg-slate-50/70 ${!sub.aktif ? 'opacity-50 bg-slate-50' : ''}">
                       <td class="p-3 text-center">
@@ -4325,7 +4381,11 @@
                         ` : ''}
                       </td>
                       <td class="p-3">
-                        <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">${escapeHtml(sub.kelompok)}</span>
+                        <select onchange="updateSubjectField('${sub.id}', 'kelompok', this.value)" class="px-2 py-1 border border-slate-200 bg-slate-50 rounded-md text-[11px] font-semibold text-slate-700">
+                          <option value="Wajib" ${sub.kelompok === 'Wajib' ? 'selected' : ''}>Wajib</option>
+                          <option value="Pilihan" ${sub.kelompok === 'Pilihan' ? 'selected' : ''}>Pilihan</option>
+                          <option value="Muatan Lokal" ${sub.kelompok === 'Muatan Lokal' ? 'selected' : ''}>Muatan Lokal</option>
+                        </select>
                       </td>
                       <td class="p-3 space-y-1.5">
                         <select onchange="updateSubjectField('${sub.id}', 'pengampu', this.value)" class="px-2.5 py-1 border border-slate-300 rounded-lg text-xs">
@@ -4355,6 +4415,13 @@
                           <option value="SAMA" ${sk.bobotTpMode === 'SAMA' ? 'selected' : ''}>Sama Rata</option>
                           <option value="KUSTOM" ${sk.bobotTpMode === 'KUSTOM' ? 'selected' : ''}>Bobot Kustom</option>
                         </select>
+                      </td>
+                      <td class="p-3 text-center">
+                        ${isCustomSub ? `
+                          <button type="button" onclick="deleteCustomSubject('${sub.id}')" title="Hapus Mata Pelajaran Tambahan" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition">
+                            ${ICONS.trash}
+                          </button>
+                        ` : `<span class="text-[10px] text-slate-300">Baku</span>`}
                       </td>
                     </tr>
                   `;
@@ -4426,27 +4493,81 @@
     function openAddSubjectModal() {
       openModal(`
         <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-          <h3 class="text-lg font-bold text-slate-800">Tambah Mata Pelajaran Muatan Lokal / Pilihan</h3>
+          <h3 class="text-lg font-bold text-slate-800">Tambah Mata Pelajaran (Wajib / Pilihan / Muatan Lokal)</h3>
           <button onclick="closeModal()" class="text-slate-400 hover:text-slate-600 font-bold text-lg">&times;</button>
         </div>
         <form onsubmit="handleAddCustomSubject(event)" class="mt-4 space-y-4 text-xs">
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Nama Mata Pelajaran *</label>
-            <input type="text" id="new-sub-nama" required placeholder="Contoh: Bahasa Sunda / Pendidikan Lingkungan Hidup" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm" />
+            <input type="text" id="new-sub-nama" required placeholder="Contoh: IPAS / Bahasa Sunda / Pendidikan Lingkungan Hidup" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm" />
           </div>
-          <div>
-            <label class="block font-semibold text-slate-600 mb-1">Kelompok Mapel</label>
-            <select id="new-sub-kel" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm">
-              <option value="Muatan Lokal">Muatan Lokal</option>
-              <option value="Pilihan">Pilihan</option>
-            </select>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Kelompok Mapel</label>
+              <select id="new-sub-kel" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm font-semibold">
+                <option value="Wajib">Mata Pelajaran Wajib</option>
+                <option value="Muatan Lokal">Muatan Lokal</option>
+                <option value="Pilihan">Mata Pelajaran Pilihan</option>
+              </select>
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Kode Singkat (Untuk Leger)</label>
+              <input type="text" id="new-sub-kode" maxlength="10" placeholder="Contoh: IPAS / BSUN" class="w-full px-3.5 py-2 border border-slate-300 rounded-xl text-sm uppercase" />
+            </div>
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" onclick="closeModal()" class="px-4 py-2 text-slate-600 hover:bg-slate-100 rounded-xl font-semibold">Batal</button>
-            <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold">Tambahkan</button>
+            <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-semibold">Tambahkan Mapel</button>
           </div>
         </form>
       `);
+    }
+
+    function handleAddCustomSubject(e) {
+      e.preventDefault();
+      const ws = getActiveWorkspace();
+      const nama = document.getElementById('new-sub-nama').value.trim();
+      const kelompok = document.getElementById('new-sub-kel').value;
+      const rawKode = (document.getElementById('new-sub-kode')?.value || '').trim().toUpperCase();
+      const kode = rawKode || nama.replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase() || 'MAPEL';
+      const id = 'CUSTOM-' + Date.now();
+      const newSubject = {
+        id, kode, nama, kelompok, aktif: true, pengampu: 'Guru Kelas', namaGuru: '',
+        isAgama: false, cabangSeni: '',
+        skema: { sumber: 'SLM_SAS', bobotTpMode: 'SAMA', bobotSlm: 75, bobotSas: 25 },
+        kktp: 60,
+        tps: [
+          `memahami dan mengidentifikasi konsep dasar dalam ${nama}`,
+          `menerapkan keterampilan ${nama} dalam kegiatan sehari-hari`
+        ],
+        tpWeights: {}
+      };
+
+      if (kelompok === 'Wajib') {
+        const firstNonWajibIdx = ws.subjects.findIndex(s => s.kelompok !== 'Wajib');
+        if (firstNonWajibIdx === -1) ws.subjects.push(newSubject);
+        else ws.subjects.splice(firstNonWajibIdx, 0, newSubject);
+      } else {
+        ws.subjects.push(newSubject);
+      }
+
+      saveState();
+      closeModal();
+      render();
+      showToast(`Mata pelajaran ${kelompok} "${nama}" berhasil ditambahkan!`);
+    }
+
+    function deleteCustomSubject(subId) {
+      const ws = getActiveWorkspace();
+      const sub = ws.subjects.find(s => s.id === subId);
+      if (!sub) return;
+      ws.subjects = ws.subjects.filter(s => s.id !== subId);
+      if (appState.ui.selectedSubjectId === subId) {
+        appState.ui.selectedSubjectId = ws.subjects[0]?.id || '';
+      }
+      saveState();
+      render();
+      showToast(`Mata pelajaran "${sub.nama}" berhasil dihapus.`, 'info');
     }
 
     function handleAddCustomSubject(e) {
@@ -4501,20 +4622,17 @@
                 </span>
               </button>
             `).join('')}
-          </div>
-
-          <div class="lg:col-span-8 space-y-5">
-            <div class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
-              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
-                <div>
-                  <h4 class="font-bold text-slate-800 text-sm">Tujuan Pembelajaran (TP) — ${escapeHtml(sub.nama)}</h4>
-                  <p class="text-xs text-slate-500">Database resmi CP Kurikulum Merdeka Kelas ${ws.akademik.kelas}. Dapat diedit atau ditambah.</p>
-                </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <button onclick="resetSubjectTPToDefault('${sub.id}')" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1">
                     ${ICONS.refresh}
                     <span>Reset Database Kelas ${ws.akademik.kelas}</span>
                   </button>
+                  ${tps.length > 0 ? `
+                    <button onclick="deleteAllTPs('${sub.id}')" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-xl flex items-center gap-1">
+                      ${ICONS.trash}
+                      <span>Hapus Semua TP</span>
+                    </button>
+                  ` : ''}
                   <button onclick="addNewTP('${sub.id}')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1">
                     ${ICONS.plus}
                     <span>Tambah TP</span>
@@ -4534,7 +4652,12 @@
               ` : ''}
 
               <div class="space-y-2.5">
-                ${tps.map((tpText, idx) => `
+                ${tps.length === 0 ? `
+                  <div class="p-6 text-center rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 text-slate-500 text-xs space-y-2">
+                    <div class="font-bold text-slate-700">Daftar Tujuan Pembelajaran (TP) kosong.</div>
+                    <div>Klik tombol <strong>"+ Tambah TP"</strong> untuk menulis TP baru atau <strong>"Reset Database"</strong> untuk memuat TP resmi.</div>
+                  </div>
+                ` : tps.map((tpText, idx) => `
                   <div class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
                     <span class="px-2 py-1 bg-indigo-100 text-indigo-800 font-bold text-xs rounded-lg shrink-0">TP ${idx + 1}</span>
                     <textarea
@@ -4548,11 +4671,9 @@
                         <input type="number" min="1" max="100" value="${sub.tpWeights?.[idx] ?? Math.round(100 / tps.length)}" onchange="updateTPWeight('${sub.id}', ${idx}, this.value)" class="w-full px-2 py-1 border border-slate-300 rounded-lg text-xs text-center font-bold" />
                       </div>
                     ` : ''}
-                    ${tps.length > 1 ? `
-                      <button onclick="deleteTP('${sub.id}', ${idx})" class="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg" title="Hapus TP">
-                        ${ICONS.trash}
-                      </button>
-                    ` : ''}
+                    <button type="button" onclick="deleteTP('${sub.id}', ${idx})" class="p-1.5 text-rose-500 hover:bg-rose-100 rounded-lg transition" title="Hapus TP ${idx + 1}">
+                      ${ICONS.trash}
+                    </button>
                   </div>
                 `).join('')}
               </div>
@@ -4647,8 +4768,36 @@
       } else {
         sub.tps.splice(idx, 1);
       }
+      ws.students.forEach(st => {
+        const rec = ws.grades?.[st.id]?.[subId];
+        if (rec && Array.isArray(rec.tps) && (!sub.isAgama || st.agama === (appState.ui.selectedAgamaFilter || 'Islam'))) {
+          rec.tps.splice(idx, 1);
+        }
+      });
       saveState();
       render();
+      showToast(`TP ${idx + 1} berhasil dihapus.`, 'info');
+    }
+
+    function deleteAllTPs(subId) {
+      const ws = getActiveWorkspace();
+      const sub = ws.subjects.find(s => s.id === subId);
+      if (!sub) return;
+      if (sub.isAgama) {
+        const ag = appState.ui.selectedAgamaFilter || 'Islam';
+        sub.tpsByAgama[ag] = [];
+      } else {
+        sub.tps = [];
+      }
+      ws.students.forEach(st => {
+        const rec = ws.grades?.[st.id]?.[subId];
+        if (rec && (!sub.isAgama || st.agama === (appState.ui.selectedAgamaFilter || 'Islam'))) {
+          rec.tps = [];
+        }
+      });
+      saveState();
+      render();
+      showToast('Seluruh TP pada mata pelajaran ini berhasil dikosongkan.', 'info');
     }
 
     function resetSubjectTPToDefault(subId) {
@@ -6364,7 +6513,7 @@
         styleEl.id = styleId;
         document.head.appendChild(styleEl);
       }
-      styleEl.innerHTML = `@media print { @page { size: ${ws.printConfig.paperSize === 'F4' ? '215mm 330mm' : 'A4 portrait'}; margin: 10mm 12mm; } }`;
+      styleEl.innerHTML = `@media print { @page { size: ${ws.printConfig.paperSize === 'F4' ? '215mm 330mm' : 'A4 portrait'}; margin: 0 !important; } }`;
 
       const printArea = document.getElementById('print-area');
       const isInIframe = window.self !== window.top;
@@ -7131,10 +7280,12 @@
       updateSubjectSkema,
       openAddSubjectModal,
       handleAddCustomSubject,
+      deleteCustomSubject,
       updateTPText,
       updateTPWeight,
       addNewTP,
       deleteTP,
+      deleteAllTPs,
       resetSubjectTPToDefault,
       updateSubjectKKTP,
       updateStudentTPScore,
